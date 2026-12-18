@@ -48,6 +48,8 @@
 ```
 
 ## 当前状态
-- DirtyWrap 引擎已在 OPPO PKB110 全链路跑通一次（insmod→bootstrap→ksud late-load SUCCESS，kernelsu.ko 已加载、su 落地）。
-- 正在收尾：root.sh 自动安装 SukiSU 管理器（绕安装器），随后验证 su -c id。
+- **DirtyWrap 引擎已在 OPPO PKB110 全链路跑通并产品化**：每次运行 `dwroot` 都可重复提权（run_id 机制），自动 ksud late-load + root.sh 安装 SukiSU Nova，`su -c id` = uid0。
+- **真机验证的 umh 域行为（OPPO）**：bootstrap 跑在 `u:r:oplus_shell:s0`，可执行 stage 二进制、写 /dev；**不能读 app 私有目录（DE/conf）、不能直接 pm（找不到 package service）、不能切换到 u:r:ksu:s0**。因此 KO 镜像占位符传 DW_FW/DW_RUN，可执行文件放 `nativeLibraryDir`；APK 安装经 shell/app 域 root `pm install`。
+- **APK**：GitHub Actions 构建，包名 dw.root，SukiSU/KernelSU 下拉选择，一键 root + 自动装管理器。
+- **KPM**（规划）：youyao666/SukiSU-KPM-Module（移植 KernelPatch loader 到 kernelsu.ko，需为 android15-6.6 构建）；备选 quanwei91/supatch（独立 kpm_host，kallsyms 运行时解析，官方支持 GKI 5.10/5.15/6.1，6.6 需适配）。
 ```
