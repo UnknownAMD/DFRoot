@@ -1,94 +1,107 @@
-<p align="center">
-  <img src=".github/icon.png" width="96" />
-</p>
+# DWRoot
 
-# DFRoot [DirtyFrag (CVE-2026-43284)]
+**Locked-bootloader temporary root for Android, with two kernel page-cache engines and your choice of SU framework.**
 
-DFRoot is an Android rooting tool that exploits CVE-2026-43284 (DirtyFrag) — a kernel page cache write primitive — to load a custom kernel module without requiring an unlocked bootloader. It is intentionally designed to be SU Manager agnostic and works with any KernelSU-compatible SU manager.
+DWRoot figures out which exploit works on your device, gets `uid=0` for the current boot, and sets up **SukiSU Nova** (default) or **KernelSU** — without unlocking the bootloader, flashing boot images, or touching the AVB chain. A reboot cleanly restores the stock system; run DWRoot again to get root back.
 
-> [!IMPORTANT]
-> Before hitting that fork button, consider making a pull request instead :)
+| Component | What it does |
+|---|---|
+| **Android app** (`dw.root`) | One-tap engine detection → root → `ksud late-load` → manager install |
+| **Windows CLI** (`tools/dwroot-cli.ps1`) | Same flow driven over adb, USB or wireless |
+| **KPM support** (planned/opt-in) | KPM via community LKM implementations, see below |
 
-## FAQ
+---
 
-**Q: Log says patching failed and that my device isn't vulnerable**
+## Exploit engines
 
-A: Sorry, there is no fix. Either:
-  - Your device's kernel is too new
-  - Your device manufacturer backported the official mitigation
-  - [Accidental mitigation](https://github.com/V4bel/dirtyfrag/issues/23#issuecomment-4405314290) (typically seen on kernel 6.1)
+| Engine | CVE | Primitive works on | Used when |
+|---|---|---|---|
+| **DirtyWrap** | CVE-2026-145930 | kTLS `net/tls` sk_msg cursor wrap → page-cache write | `CONFIG_TLS=y/m` (kTLS available) |
+| **DirtyFrag** | CVE-2026-43284 | AES-CBC ESP decryption into spliced file pages | XFRM/ESP via `IpSecManager` |
 
-**Q: Log says "SUCCESS" or "ksud exited with error", but I don't have root**
+`dwroot --probe` prints `dw`, `df`, or `none`; the app selects automatically. You can force an engine with `--engine dw` / `--engine df`. Actual write success is verified during the run — a patched kernel is reported, not silently ignored.
 
-A: First, try disabling "Auto Soft Reboot" in DFRoot settings if you have it enabled, otherwise https://github.com/diabl0w/DFRoot/discussions/69
+**Tested:** OPPO PKB110 (Android 17, `6.6.118-android15-8`, `android15-6.6` KMI, locked BL, SELinux Enforcing):
+DirtyWrap → `insmod dfroot.ko` → `ksud late-load` → `/system/bin/su` → SukiSU Nova installed and working.
 
-**Q: I installed a module and now I can't launch root without crashing**
+## Why no bootloader unlock is needed
 
-A: Toggle "Disable KSU Modules" in DFRoot settings
+The page-cache write never touches disk or sets dirty bits. DWRoot patches shellcode into the in-memory copy of `libc++.so`, wins execution as `init` (uid 0, tid 1), loads a tiny LKM that flips SELinux to permissive and runs a bootstrap, which launches `ksud late-load`. `late-load` installs the SU kernel module and userspace for this boot only. Everything is restored on reboot (or by dropping page caches).
 
-**Q: I installed a module and have "Start at Boot" enabled and now I am bootlooping**
+## SU frameworks
 
-A: Typically Android will detect bootloops and boot you into Safe Mode, otherwise you can usually hold the Volume Down button during boot to enter safe mode. From there, disable "Start on Boot" and enable "Disable KSU Modules" in DFRoot settings or just uninstall DFRoot until you stabilize.
+- **SukiSU Nova v3.0.0** (default) — full feature set (modules, App Profile, Zygisk, KPM CLI surface, SUSFS command surface, resetprop, boot-patch, etc.).
+- **KernelSU v3.3.x** (optional).
 
-## Usage
+Manager APKs and standalone `ksud` binaries are bundled:
+`assets/SukiSU.apk`, `assets/KernelSU.apk`, `jniLibs/.../libksud_suki.so`, `libksud_ksu.so`.
+Prebuilt `kernelsu.ko` for the matching KMI (`android12-5.10` … `android17-6.18`; this build ships `android15-6.6`, others can be added by `device/build.sh <kmi...>`) is selected by `ksud late-load --kmi`.
 
-> [!WARNING]
-> I am not responsible for any damage to your device.
+## Android app usage
 
-1. Install [DFRoot](https://github.com/diabl0w/DFRoot/releases/latest)
-2. Install a SU Manager from below:
-   - Samsung:
-     - [diabl0w's KernelSU](https://github.com/diabl0w/KernelSU/releases/latest)
-   - Other:
-     - [KernelSU](https://github.com/tiann/KernelSU/releases/latest)
-     - [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next/releases/latest)
-     - [KowSU](https://github.com/KOWX712/KernelSU/releases/latest)
+1. Install `DWRoot_*.apk`.
+2. Pick **SukiSU Nova** or **KernelSU** in the dropdown.
+3. Tap **Launch Root** and wait (page-cache writes are probabilistic; a couple of minutes is normal).
+4. On success, the app opens the system installer for the manager APK — install it once. (On some OEMs the umh/bootstrap domain can't reach PackageManager, so installation is done through the normal installer UI. Subsequent roots don't need a reinstall.)
+5. Open the manager: it should show **working**, and `adb shell su -c id` returns `uid=0`.
+6. Optional: enable **Start at Boot** in Settings to re-root automatically after reboot.
 
-> If you have a custom KernelSU fork for a specific manufacturer, please make a pull request to add it here.
+Root is per-boot. Re-run the app after every reboot.
 
-## Features
+## Windows CLI
 
-- Start on Boot
-- Automatic soft reboot (if `late-load --soft-reboot` supported by your SU Manager)
-- RO Partition Protection
-- Disable all KernelSU modules, to recover from a broken one
-- Shizuku not needed — regain root without WiFi!
+```powershell
+# USB, default SukiSU Nova
+.\tools\dwroot-cli.ps1
 
-## How it works
+# wireless adb (developer options → wireless debugging)
+.\tools\dwroot-cli.ps1 -Wireless 10.1.1.4:36305
 
-The Android kernel decrypts AES-CBC ESP packets directly into the page cache of files open for `splice()`. By crafting `IV = AES_ECB_DEC(key, current_content) ⊕ desired_content`, any 16-byte-aligned block in a mapped shared library can be overwritten without write permission and without copy-on-write.
-
-The exploit uses this primitive to patch shellcode into `libc++.so` in the kernel's page cache. The next privileged call to the hooked function runs the shellcode, which loads our custom kernel module via `insmod`.
-
-### Exploit chain
-
-1. **IpSec transform** — App allocates a `UdpEncapsulationSocket` + SPI and builds an AES-CBC/HMAC-SHA256 ESP transform via `IpSecManager`.
-
-2. **splicehelper → crash_dump64** — The splicehelper binary is spliced into `crash_dump64` via the CBC primitive. `crash_dump64` runs in the `crash_dump` SELinux domain (via exec label transition), which can open `vendor_file` labeled files (untrusted_app context cannot read these files so we need this bridge). The splicehelper serves two modes: splice mode (pipe a 16-byte page chunk out to the parent for write) and read mode (`argv[3]="r"`, write 16 bytes of file content to a pipe fd for IV computation).
-
-3. **dfroot.ko → vendor_file** — The kernel module is written via the crash_dump bridge (splicehelper splice mode) into a `vendor_file`-labeled file.
-
-4. **libc++ hook** (fires in init, uid=0, tid=1) — Shellcode is patched into `libc++.so` at `std::ostream::sentry::sentry()` (`_ZNSt3__113basic_ostreamIcNS_11char_traitsIcEEE6sentryC1ERS3_`). Triggered by: `createOrphanProcess()` double-forks so the grandchild is adopted by PID 1 (init); when init reaps the orphan its main thread (tid=1) calls through the hooked function. The shellcode:
-   - Checks `getuid()==0` and `gettid()==1`; returns immediately otherwise
-   - Creates `/dev/df` as a one-shot mutex (O_CREAT|O_EXCL) to prevent re-entry
-   - Clones a worker child (parent returns to init immediately)
-   - Worker forks a grandchild; grandchild writes `u:r:vendor_modprobe:s0` to `/proc/self/attr/exec` then execs `/vendor/bin/insmod <ko_target>`
-
-5. **dfroot.ko init** (runs as `vendor_modprobe`, uid=0) — The KO is loaded by `insmod` in the `vendor_modprobe` SELinux domain:
-   - Writes `false` to `selinux_state` (global permissive)
-   - Bypasses DEFEX via kprobes (if applicable)
-   - Calls `call_usermodehelper` to run our custom bootstrap code
-
-6. **bootstrap.c** — performs various functions and finally launches the su daemon from your installed SU Manager.
-
-## Building
-
-```sh
-make
+# KernelSU instead
+.\tools\dwroot-cli.ps1 -Framework kernelsu
 ```
+
+Requires `adb` on PATH and prebuilt binaries (`device/dwroot`, `device/bootstrap` or the packaged `jniLibs`).
+
+## KPM
+
+`ksud kpm` commands and the manager KPM page are exposed by SukiSU Nova, but a real KPM loader is not part of the stock prebuilt `kernelsu.ko` (upstream only ships stubs that normally get patched in at kernel-build time). DWRoot can integrate community LKM loaders:
+
+- **`youyao666/SukiSU-KPM-Module`** — full KernelPatch loader (`module.c`/`relo.c`) inside `kernelsu.ko`; enables the manager KPM page and `ksud kpm` without flashing the kernel. Needs to be built for your KMI (tested upstream on `android12-5.10`).
+- **`quanwei91/supatch`** — standalone `kpm_host` LKM agent; kallsyms resolved at runtime, loads arbitrary `.kpm` via `/dev/suzhi_loader`. KPM-API-independent, CLI only.
+
+These are opt-in add-ons; they are not bundled yet. See `ARCHITECTURE.md`.
+
+## Build
+
+```bash
+# device-side binaries + dfroot.ko (Linux host or GitHub Actions)
+cd device && bash build.sh android15-6.6
+
+# app (uses prebuilt binaries from device/, no NDK needed)
+cp device/dwroot    app/src/main/jniLibs/arm64-v8a/libdwroot.so
+cp device/bootstrap app/src/main/jniLibs/arm64-v8a/libbootstrap.so
+./gradlew :app:assembleDebug
+```
+
+GitHub Actions: `.github/workflows/dwroot.yml` builds the device binaries and the APK on every push, and uploads `DWRoot-debug-apk` as an artifact. The project debug keystore is fixed so CI builds can be upgraded in place.
+
+## Risks and honest limitations
+
+- **Temporary root only.** Not a Magisk/SukiSU boot-image install. AVB and the locked bootloader are intact — by design this route can never persist across reboot.
+- Shellcode and the LKM live in kernel/page-cache memory. A crash may soft-reboot the device; reboot always restores the stock state.
+- Probability-based page-cache writes mean a run takes seconds to minutes; the tool retries automatically.
+- A vulnerable-looking device may still fail if the OEM backported the fix, kept `CONFIG_TLS=n` (many Android kernels, e.g. vivo V2359A), or restricts the IPsec API.
+- KSU modules marked broken can be mass-disabled with the "Disable KSU Modules" setting.
+- OEM quirks handled in code: OPPO `oplus_shell` umh domain cannot read app-private config files or call PackageManager, and `u:r:ksu:s0` transition is denied, so configuration is passed through KO image placeholders (`DW_FW`/`DW_RUN`) and all executables are staged from `nativeLibraryDir`.
 
 ## Credits
 
-- Original PoC and various code: https://github.com/lsposed/lspromise
-- SELinux Permissive kernel modules and various code: https://github.com/polygraphene/DFReroot
-- Unprivileged XFRM socket method: https://github.com/combeng6th/DirtyInit
+- **DFRoot by @diabl0w** — the whole exploitation chain (libc++ hook, init trigger, LKM approach, bootstrap design) this project is forked from. https://github.com/diabl0w/DFRoot
+- **DirtyWrap** — Juan Agustin Niccolini (@AgusNicco), https://agus.red/DirtyWrap
+- **SukiSU Nova** — https://github.com/SukiSU-Nova/SukiSU-Nova
+- **KernelSU** — https://github.com/tiann/KernelSU
+- **KPM references** — `youyao666/SukiSU-KPM-Module`, `quanwei91/supatch`
+- DWRoot rework by **VoidInTheShell** — DirtyWrap engine port, dual-engine build, env-driven umh bootstrap, SukiSU Nova integration, Android app + Windows CLI.
+
+GPL-2.0 (same as DFRoot). For authorized testing on your own devices only.
