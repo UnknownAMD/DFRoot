@@ -59,13 +59,14 @@ static int __nocfi __init dfroot_init(void)
     // not allowed to read the app's private data directory.
     static char su_manager[40] = "SUKISU_PKG__________________________";
     static char run_tag[24]    = "RUNTAG_________________";
+    static char kpm_flag[8]    = "KPMFLAG_";
     static const char sh[] = "/system/bin/sh";
     static char cmd[900];
     static char *envp[] = { "PATH=/system/bin:/system/xbin:/vendor/bin", NULL };
     static char *argv[] = { (char *)sh, "-c", cmd, NULL };
     snprintf(cmd, sizeof(cmd),
              "touch /dev/dfm0; echo -n 'u:r:init:s0' > /proc/self/attr/exec; "
-             "export DW_FW='%s' DW_RUN='%s'; "
+             "export DW_FW='%s' DW_RUN='%s' DW_KPM='%s'; "
              "for d in /data/local/tmp/dwroot /data/user_de/0/dw.root "
              "/data/app/*/com.sukisu.nova-*/lib/arm64 "
              "/data/app/*/me.weishu.kernelsu-*/lib/arm64 "
@@ -75,7 +76,7 @@ static int __nocfi __init dfroot_init(void)
              "    [ -x $d/bootstrap ] && exec $d/bootstrap; "
              "    exec $d/libbootstrap.so; "
              "  fi; "
-             "done", su_manager, run_tag);
+             "done", su_manager, run_tag, kpm_flag);
 
     // Symbol finder
     kln_kp = (struct kprobe){ .symbol_name = "kallsyms_lookup_name" };

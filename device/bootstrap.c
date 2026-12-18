@@ -17,13 +17,17 @@
 #define MODULES_DIR "/data/adb/modules"
 
 /* stage directory: adb/shell layout or app (device-protected storage) layout.
- * Probed at runtime by the presence of dwroot.conf. */
+ * Probed at runtime by the presence of dwroot.conf.
+ * Uses a small ring of buffers: callers routinely hold several returned paths
+ * at once (ksud + module + root.sh), so a single static buffer is not safe. */
 static const char *g_stage = NULL;
 
 static const char *stage_path(const char *name)
 {
-    static char buf[256];
-    snprintf(buf, sizeof(buf), "%s/%s", g_stage, name);
+    static char bufs[8][256];
+    static unsigned slot;
+    char *buf = bufs[slot++ & 7];
+    snprintf(buf, 256, "%s/%s", g_stage, name);
     return buf;
 }
 
@@ -275,6 +279,8 @@ int main(void)
     if (fw && *fw) snprintf(cfg.su_manager, sizeof(cfg.su_manager), "%s", fw);
     const char *run = getenv("DW_RUN");
     if (run && *run) snprintf(cfg.run_id, sizeof(cfg.run_id), "%s", run);
+    const char *kpm = getenv("DW_KPM");
+    if (kpm && *kpm) cfg.kpm = !strcmp(kpm, "1");
     blog(cfg.su_manager);
 
     touch("/dev/dfm2");
@@ -327,7 +333,14 @@ int main(void)
         late_load_argv[i] = NULL;
     }
 
-    if (run_ctx(NULL, late_load_argv) == 0) {
+    int exec_rc = run_ctx(NULL, late_load_argv);
+    {
+        char rcb[160];
+        snprintf(rcb, sizeof(rcb), "bootstrap: exec rc=%d kpm=%d manager=%s",
+                 exec_rc, cfg.kpm, cfg.su_manager);
+        blog(rcb);
+    }
+    if (exec_rc == 0) {
         touch("/dev/dfm6");
         blog(cfg.kpm ? "bootstrap: KPM module loaded" : "bootstrap: late-load OK");
         if (cfg.kpm) {

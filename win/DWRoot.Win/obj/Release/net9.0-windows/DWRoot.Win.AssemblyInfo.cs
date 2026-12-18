@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DWRoot.Win")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5f071e79099eb4f95968c887d31efe34f167675c")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a49831721ab162566acefd632c0672a4071f6ed3")]
 [assembly: System.Reflection.AssemblyProductAttribute("DWRoot.Win")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DWRoot.Win")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

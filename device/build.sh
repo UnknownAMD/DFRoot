@@ -40,6 +40,9 @@ $CC -O2 -static -fno-stack-protector -fomit-frame-pointer -I. \
 echo "=== 5. bootstrap ==="
 $CC -O2 -static bootstrap.c -o bootstrap -Wl,-z,max-page-size=16384
 
+echo "=== 6. kpmctl userspace client ==="
+$CC -O2 -static kpmprobe.c -o kpmctl
+
 echo "=== done ==="
 ls -la dwroot bootstrap splicehelper ko/
 file dwroot bootstrap

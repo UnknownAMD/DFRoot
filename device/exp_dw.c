@@ -65,6 +65,7 @@ static int g_sp[2] = {-1, -1};   // socketpair sourcing the 16 filler bytes
 
 /* engine selection: 0=auto 1=DirtyWrap 2=DirtyFrag */
 static int g_engine = 0;
+static int g_kpm = 0;         /* direct-first-load KPM-enabled kernelsu.ko */
 
 /* DirtyFrag (ESP/AES-CBC) state, populated from app/adb IpSec parameters */
 static int      g_encap_port;
@@ -524,6 +525,8 @@ static int patch_ko(void) {
             memset(buf + i, 0, 23);
             strncpy(buf + i, g_run_tag, 22);
             i += 23;
+        } else if (!memcmp(buf + i, "KPMFLAG", 7)) {
+            buf[i] = g_kpm ? '1' : '0';
         }
     }
     /* DF engine writes in 16-byte aligned blocks; DirtyWrap takes raw bytes.
@@ -686,6 +689,7 @@ static int setup(void) {
             close(fd);
             if (n > 0) {
                 cbuf[n] = '\0';
+                if (strstr(cbuf, "kpm=1")) g_kpm = 1;
                 char *m = strstr(cbuf, "su_manager=");
                 if (m) {
                     m += strlen("su_manager=");
@@ -864,6 +868,7 @@ int main(int argc, char **argv) {
     while (ac < argc) {
         const char *a = argv[ac];
         if (!strcmp(a, "--probe")) { probe = 1; ac++; }
+        else if (!strcmp(a, "--kpm")) { g_kpm = 1; ac++; }
         else if (!strcmp(a, "--engine") && ac + 1 < argc) {
             ac++;
             if (!strcmp(argv[ac], "dw")) g_engine = 1;

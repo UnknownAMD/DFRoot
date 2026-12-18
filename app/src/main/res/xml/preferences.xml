@@ -18,4 +18,10 @@
         android:summary="Turn this on if a broken module is crashing your device. The next run will launch with all modules disabled."
         android:defaultValue="false" />
 
+    <SwitchPreference
+        android:key="enable_kpm"
+        android:title="Enable KPM (experimental)"
+        android:summary="Loads the KPM-capable kernelsu.ko directly instead of the stock module. Fresh boot recommended. Currently includes android15-6.6 module."
+        android:defaultValue="false" />
+
 </PreferenceScreen>

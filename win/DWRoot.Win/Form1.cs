@@ -14,6 +14,7 @@ public class Form1 : Form
     private readonly Button btnProbe = new() { Text = "Detect exploit", AutoSize = true };
     private readonly Button btnRoot = new() { Text = "Launch ROOT", AutoSize = true, BackColor = Color.MediumSeaGreen, ForeColor = Color.White };
     private readonly CheckBox chkAutoRoot = new() { Text = "Auto re-root on reconnect", AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
+    private readonly CheckBox chkKpm = new() { Text = "KPM (experimental)", AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
     private readonly System.Windows.Forms.Timer watchTimer = new() { Interval = 30000 };
     private volatile bool busy;
 
@@ -36,6 +37,7 @@ public class Form1 : Form
         top.Controls.Add(btnProbe);
         top.Controls.Add(btnRoot);
         top.Controls.Add(chkAutoRoot);
+        top.Controls.Add(chkKpm);
 
         var warn = new Label
         {
@@ -92,7 +94,7 @@ public class Form1 : Form
         var dev = SelectedDevice;
         if (string.IsNullOrEmpty(dev)) { Log("Select or connect a device first."); return; }
         var fw = cmbFramework.SelectedIndex == 0 ? "sukisu" : "kernelsu";
-        var args = $"-ExecutionPolicy Bypass -File \"{CliPath}\" -Serial {dev} -Framework {fw}" + (probe ? " -ProbeOnly" : "");
+        var args = $"-ExecutionPolicy Bypass -File \"{CliPath}\" -Serial {dev} -Framework {fw}" + (probe ? " -ProbeOnly" : "") + (chkKpm.Checked && !probe ? " -Kpm" : "");
         Toggle(false);
         busy = true;
         Task.Run(() =>
