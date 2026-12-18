@@ -1,4 +1,4 @@
-package df.root;
+package dw.root;
 
 import android.app.Activity;
 import android.content.Context;
@@ -33,16 +33,16 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity implements IReporter {
 
-    private static final String TAG = "dfroot";
+    private static final String TAG = "dwroot";
 
     private Button btnRun;
     private ScrollView outputScroll;
     private TextView outputView;
-    private Spinner spinnerSuManager;
+    private Spinner spinnerFramework;
     private Context mDeCtx;
     private final Handler mMain = new Handler(Looper.getMainLooper());
     private final Executor mExec = Executors.newSingleThreadExecutor();
-    private int mValidSuManagerPos = 0;
+    private final ExploitRunner.Framework[] frameworks = ExploitRunner.FRAMEWORKS;
 
     @Override
     public void report(String msg) {
@@ -59,48 +59,28 @@ public class MainActivity extends Activity implements IReporter {
         mDeCtx = createDeviceProtectedStorageContext();
         setContentView(R.layout.activity_main);
 
-        getActionBar().setSubtitle("@diabl0w github/xda");
+        getActionBar().setSubtitle("DWRoot " + BuildConfig.VERSION_NAME
+                + " | DirtyWrap+DirtyFrag | by VoidInTheShell & @diabl0w");
 
         btnRun = findViewById(R.id.btnRun);
         outputScroll = findViewById(R.id.outputScroll);
         outputView = findViewById(R.id.outputView);
-        spinnerSuManager = findViewById(R.id.spinnerSuManager);
+        spinnerFramework = findViewById(R.id.spinnerSuManager);
 
-        PackageManager pm = getPackageManager();
         List<SuManagerEntry> entries = new ArrayList<>();
-        for (ApplicationInfo ai : pm.getInstalledApplications(0)) {
-            if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
-            if (!ExploitRunner.hasKsud(ai)) continue;
-            entries.add(new SuManagerEntry(ai.packageName, pm.getApplicationLabel(ai), pm.getApplicationIcon(ai)));
-        }
-        entries.sort((a, b) -> a.label.toString().compareToIgnoreCase(b.label.toString()));
-        entries.add(0, new SuManagerEntry(null, "Select a SU Manager", null));
-
-        spinnerSuManager.setAdapter(new SuManagerAdapter(this, entries));
+        for (ExploitRunner.Framework f : frameworks)
+            entries.add(new SuManagerEntry(f.key, f.displayName, null));
+        spinnerFramework.setAdapter(new SuManagerAdapter(this, entries));
 
         SharedPreferences prefs = mDeCtx.getSharedPreferences(ExploitRunner.PREFS_NAME, Context.MODE_PRIVATE);
-        String saved = prefs.getString(ExploitRunner.PREF_SU_MANAGER, null);
-        boolean savedFound = false;
-        for (int i = 1; i < entries.size(); i++) {
-            if (entries.get(i).packageName.equals(saved)) {
-                spinnerSuManager.setSelection(i);
-                mValidSuManagerPos = i;
-                savedFound = true;
-                break;
-            }
-        }
-        if (!savedFound && saved != null) { // Saved manager was uninstalled
-            prefs.edit().remove(ExploitRunner.PREF_SU_MANAGER).apply();
-        }
+        String saved = prefs.getString(ExploitRunner.PREF_SU_FRAMEWORK, ExploitRunner.FRAMEWORK_SUKISU);
+        for (int i = 0; i < entries.size(); i++)
+            if (entries.get(i).packageName.equals(saved)) { spinnerFramework.setSelection(i); break; }
 
-        spinnerSuManager.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+        spinnerFramework.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
-                SuManagerEntry e = entries.get(pos);
-                if (e.packageName == null) return;
-                mValidSuManagerPos = pos;
-                prefs.edit().putString(ExploitRunner.PREF_SU_MANAGER, e.packageName).apply();
-                updateRunButton();
+                prefs.edit().putString(ExploitRunner.PREF_SU_FRAMEWORK, entries.get(pos).packageName).apply();
             }
             @Override
             public void onNothingSelected(AdapterView<?> parent) {}
@@ -131,16 +111,16 @@ public class MainActivity extends Activity implements IReporter {
     }
 
     private void updateRunButton() {
-        btnRun.setEnabled(mValidSuManagerPos >= 1 && !new File("/dev/df").exists());
+        btnRun.setEnabled(true);
     }
 
     private void runExploit() {
         try {
             int rc = ExploitRunner.run(mDeCtx, this);
-            String msg = rc == 0 ? "DFRoot: SUCCESS"
-                       : rc == 1 ? "DFRoot: Error - ksud nonzero exit"
-                       : rc == 2 ? "DFRoot: Error - check logcat & dmesg"
-                       : "DFRoot: Error - failed to patch files";
+            String msg = rc == 0 ? "DWRoot: SUCCESS"
+                       : rc == 1 ? "DWRoot: Error - ksud nonzero exit"
+                       : rc == 2 ? "DWRoot: Error - check logcat & dmesg"
+                       : "DWRoot: Error - failed to patch files";
             mMain.post(() -> Toast.makeText(this, msg, Toast.LENGTH_LONG).show());
         } catch (Exception e) {
             Log.e(TAG, "exploit exception", e);
@@ -192,7 +172,7 @@ public class MainActivity extends Activity implements IReporter {
             SuManagerEntry e = getItem(pos);
             ImageView icon = v.findViewById(R.id.iconApp);
             TextView label = v.findViewById(R.id.labelApp);
-            if (e.packageName == null) {
+            if (e.icon == null) {
                 icon.setVisibility(View.GONE);
                 label.setVisibility(View.VISIBLE);
                 label.setText(e.label);

@@ -1,0 +1,43 @@
+name: Build DWRoot
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install aarch64 toolchain
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-aarch64-linux-gnu
+
+      - name: Build device binaries and dfroot.ko (android15-6.6)
+        run: |
+          cd device
+          bash build.sh android15-6.6
+
+      - name: Stage prebuilt native binaries for APK
+        run: |
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp device/dwroot    app/src/main/jniLibs/arm64-v8a/libdwroot.so
+          cp device/bootstrap app/src/main/jniLibs/arm64-v8a/libbootstrap.so
+          file app/src/main/jniLibs/arm64-v8a/*.so
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DWRoot-debug-apk
+          path: app/build/outputs/apk/debug/*.apk

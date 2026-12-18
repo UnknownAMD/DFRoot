@@ -1,4 +1,4 @@
-package df.root;
+package dw.root;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -18,10 +18,8 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (new File("/dev/df").exists()) {
-            Log.i(TAG, "boot: already hooked, skipping");
-            return;
-        }
+        // Per-run markers make re-rooting safe even when /dev/df already exists,
+        // so always run when the user enabled Start at Boot.
         Log.i(TAG, "boot: " + intent.getAction());
         final Context deCtx = context.createDeviceProtectedStorageContext();
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);

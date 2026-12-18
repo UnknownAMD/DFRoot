@@ -54,11 +54,14 @@ static int __nocfi __init dfroot_init(void)
 
     // UMH command to run
     static const char sh[] = "/system/bin/sh";
-    static const char bootstrap[] = "/data/local/tmp/dwroot/bootstrap";
     static char cmd[512];
     static char *envp[] = { "PATH=/system/bin", NULL };
     static char *argv[] = { (char *)sh, "-c", cmd, NULL };
-    snprintf(cmd, sizeof(cmd), "touch /dev/dfm0; echo -n 'u:r:init:s0' > /proc/self/attr/exec; exec %s", bootstrap);
+    snprintf(cmd, sizeof(cmd),
+             "touch /dev/dfm0; echo -n 'u:r:init:s0' > /proc/self/attr/exec; "
+             "for d in /data/local/tmp/dwroot /data/user_de/0/dw.root; do "
+             "  if [ -x $d/bootstrap ]; then exec $d/bootstrap; fi; "
+             "done");
 
     // Symbol finder
     kln_kp = (struct kprobe){ .symbol_name = "kallsyms_lookup_name" };

@@ -250,6 +250,7 @@ extern uint32_t libcxx_ko_target_off;
 extern uint32_t libcxx_mutex_off;
 
 static char g_run_tag[24];   /* unique per-run marker suffix, e.g. "31415" */
+static const char *g_stage = "/data/local/tmp/dwroot";  /* overridable via argv[1] */
 
 asm(
     ".section .rodata\n"
@@ -480,7 +481,9 @@ static int setup(void) {
     snprintf(mutex_path, 16, "/dev/df%s", g_run_tag);
 
     /* tell bootstrap which completion marker to create */
-    int cfd = open("/data/local/tmp/dwroot/dwroot.conf", O_WRONLY | O_APPEND);
+    char conf_path[160];
+    snprintf(conf_path, sizeof(conf_path), "%s/dwroot.conf", g_stage);
+    int cfd = open(conf_path, O_WRONLY | O_APPEND);
     if (cfd >= 0) {
         char line[64];
         int n = snprintf(line, sizeof(line), "run_id=%s\n", g_run_tag);
@@ -600,22 +603,27 @@ static int sh_run(const char *cmd) {
     return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
+    if (argc > 1 && argv[1][0] == '/') g_stage = argv[1];
     int s = setup();
     if (s != 0) return s;
     int rc = exploit();
     cleanup();
     if (rc == 0) {
-        /* su is live now. Run the post-root hook as shell-domain root:
+        /* su is live now. Run the post-root hook as shell/app-domain root:
          * the umh/bootstrap domain (e.g. oplus_shell) cannot reach the
          * package service, but a normal shell domain can. */
-        if (access("/data/local/tmp/dwroot/root.sh", F_OK) == 0) {
+        char sh_path[192];
+        snprintf(sh_path, sizeof(sh_path), "%s/root.sh", g_stage);
+        if (access(sh_path, F_OK) == 0) {
             printf("\n=== post-root hook ===\n");
             fflush(stdout);
             int h = -1;
             for (int i = 0; i < 8; i++) {
-                h = sh_run("/system/bin/su -c 'sh /data/local/tmp/dwroot/root.sh'");
+                char cmd[256];
+                snprintf(cmd, sizeof(cmd), "/system/bin/su -c 'sh %s'", sh_path);
+                h = sh_run(cmd);
                 if (h == 0) break;
                 usleep(1000000);   /* su may be ETXTBSY right after late-load */
             }

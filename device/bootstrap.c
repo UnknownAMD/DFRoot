@@ -12,11 +12,19 @@
 #include <unistd.h>
 
 #define BLKROSET    0x125d
-#define DW_DIR      "/data/local/tmp/dwroot"
-#define KSUD_STAGE  DW_DIR "/ksud"
 #define KSUD        "/data/adb/ksud"
-#define CONF_PATH   DW_DIR "/dwroot.conf"
 #define MODULES_DIR "/data/adb/modules"
+
+/* stage directory: adb/shell layout or app (device-protected storage) layout.
+ * Probed at runtime by the presence of dwroot.conf. */
+static const char *g_stage = NULL;
+
+static const char *stage_path(const char *name)
+{
+    static char buf[256];
+    snprintf(buf, sizeof(buf), "%s/%s", g_stage, name);
+    return buf;
+}
 
 struct config {
     char su_manager[128]; // e.g. com.sukisu.nova
@@ -38,7 +46,8 @@ static void defaults(struct config *c) {
 
 static int read_config(struct config *c) {
     defaults(c);
-    int fd = open(CONF_PATH, O_RDONLY);
+    if (!g_stage) return -1;
+    int fd = open(stage_path("dwroot.conf"), O_RDONLY);
     if (fd < 0) return -1;
     char buf[2048];
     int n = read(fd, buf, sizeof(buf) - 1);
@@ -221,6 +230,15 @@ static int disable_modules(void)
 
 int main(void)
 {
+    static const char *const candidates[] = {
+        "/data/local/tmp/dwroot",
+        "/data/user_de/0/dw.root",
+    };
+    for (size_t i = 0; i < sizeof(candidates)/sizeof(candidates[0]); i++) {
+        char p[192];
+        snprintf(p, sizeof(p), "%s/dwroot.conf", candidates[i]);
+        if (access(p, F_OK) == 0) { g_stage = candidates[i]; break; }
+    }
     touch("/dev/dfm1");
     blog("bootstrap: start");
     struct config cfg;
@@ -252,7 +270,7 @@ int main(void)
 
     char *late_load_argv[16];
     int i = 0;
-    late_load_argv[i++] = (char *)KSUD_STAGE;
+    late_load_argv[i++] = (char *)stage_path("ksud");
     late_load_argv[i++] = "late-load";
     late_load_argv[i++] = "--kmi";
     late_load_argv[i++] = cfg.kmi;
@@ -267,9 +285,9 @@ int main(void)
         blog("bootstrap: late-load OK");
         /* post-late-load hook: su is now available; root.sh uses it to
          * install manager APKs and run any other root customization. */
-        if (0 && access(DW_DIR "/root.sh", F_OK) == 0) {
+        if (0 && access(stage_path("root.sh"), F_OK) == 0) {
             touch("/dev/rootsh_seen");
-            int r = run_ctx("u:r:ksu:s0", (char *[]){ "/system/bin/sh", DW_DIR "/root.sh", NULL });
+            int r = run_ctx("u:r:ksu:s0", (char *[]){ "/system/bin/sh", (char *)stage_path("root.sh"), NULL });
             char b[64];
             snprintf(b, sizeof(b), "bootstrap: root.sh exit=%d", r);
             blog(b);

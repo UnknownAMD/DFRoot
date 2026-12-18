@@ -9,7 +9,7 @@ val signingPropsFile = rootProject.file("signing.properties")
 if (signingPropsFile.exists()) signingProps.load(signingPropsFile.inputStream())
 
 android {
-    namespace = "df.root"
+    namespace = "dw.root"
     compileSdk = 37
 
     buildFeatures {
@@ -17,7 +17,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "df.root"
+        applicationId = "dw.root"
         minSdk = 32
         targetSdk = 37
         versionCode = 407
@@ -59,11 +59,11 @@ android {
         checkReleaseBuilds = false
     }
 
-    externalNativeBuild {
-        cmake {
-            path("src/main/jni/CMakeLists.txt")
-        }
-    }
+    /* DWRoot uses prebuilt statically-linked aarch64 binaries produced by
+     * device/build.sh (no NDK required):
+     *   app/src/main/jniLibs/arm64-v8a/libdwroot.so    - exploit driver
+     *   app/src/main/jniLibs/arm64-v8a/libbootstrap.so - post-insmod bootstrap
+     */
 
     packaging {
         jniLibs {
@@ -75,7 +75,7 @@ android {
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
-            output.outputFileName.set(output.versionName.map { vn -> "DFRoot_${vn}.apk" })
+            output.outputFileName.set(output.versionName.map { vn -> "DWRoot_${vn}.apk" })
         }
     }
 }
