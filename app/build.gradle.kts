@@ -29,6 +29,14 @@ android {
     }
 
     signingConfigs {
+        /* fixed project debug key so CI builds are always upgrade-installable.
+         * public test key, not a security credential. */
+        create("dwdebug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "dwroot123"
+            keyAlias = "dwroot"
+            keyPassword = "dwroot123"
+        }
         if (signingPropsFile.exists()) {
             create("release") {
                 storeFile = file(signingProps.getProperty("KEYSTORE_FILE"))
@@ -42,7 +50,7 @@ android {
     buildTypes {
         debug {
             isDebuggable = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("dwdebug")
         }
         release {
             if (signingPropsFile.exists())
