@@ -839,6 +839,23 @@ static int hex_to_bytes(const char *hex, uint8_t *out, size_t len) {
     return 0;
 }
 
+static int tls_module_present(void) {
+    FILE *f = fopen("/proc/modules", "r");
+    if (f) {
+        char line[256];
+        while (fgets(line, sizeof(line), f))
+            if (!strncmp(line, "tls ", 4)) { fclose(f); return 1; }
+        fclose(f);
+    }
+    static const char *const kos[] = {
+        "/vendor/lib/modules/tls.ko",
+        "/system/lib/modules/tls.ko",
+    };
+    for (size_t i = 0; i < sizeof(kos)/sizeof(kos[0]); i++)
+        if (access(kos[i], F_OK) == 0) return 1;
+    return 0;
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     int probe = 0;
@@ -876,8 +893,11 @@ int main(int argc, char **argv) {
          * loopback self-connect can fail transiently on loaded systems,
          * so retry a few times before declaring kTLS unavailable.
          */
-        for (int i = 0; i < 5; i++) {
-            if (ktls_can_arm() == 0) { printf("dw\n"); return 0; }
+        /* Fast path: tls is known to be present, no network I/O needed. */
+        if (tls_module_present()) { printf("dw\n"); return 0; }
+        /* Otherwise try arming a self-connected kTLS socket. */
+        for (int i = 0; i < 2; i++) {
+            if (ktls_setup() == 0) { printf("dw\n"); return 0; }
             usleep(200000);
         }
         int have_esp = access("/proc/net/xfrm_stat", F_OK) == 0;
