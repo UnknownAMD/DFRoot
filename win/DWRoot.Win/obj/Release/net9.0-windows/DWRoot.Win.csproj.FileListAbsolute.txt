@@ -1,0 +1,15 @@
+C:\0.01.Project\DWRoot\win\DWRoot.Win\obj\Release\net9.0-windows\DWRoot.Win.GeneratedMSBuildEditorConfig.editorconfig
+C:\0.01.Project\DWRoot\win\DWRoot.Win\obj\Release\net9.0-windows\DWRoot.Win.AssemblyInfoInputs.cache
+C:\0.01.Project\DWRoot\win\DWRoot.Win\obj\Release\net9.0-windows\DWRoot.Win.AssemblyInfo.cs
+C:\0.01.Project\DWRoot\win\DWRoot.Win\obj\Release\net9.0-windows\DWRoot.Win.csproj.CoreCompileInputs.cache
+C:\0.01.Project\DWRoot\win\DWRoot.Win\obj\Release\net9.0-windows\DWRoot.Win.sourcelink.json
+C:\0.01.Project\DWRoot\win\DWRoot.Win\bin\Release\net9.0-windows\DWRoot.Win.exe
+C:\0.01.Project\DWRoot\win\DWRoot.Win\bin\Release\net9.0-windows\DWRoot.Win.deps.json
+C:\0.01.Project\DWRoot\win\DWRoot.Win\bin\Release\net9.0-windows\DWRoot.Win.runtimeconfig.json
+C:\0.01.Project\DWRoot\win\DWRoot.Win\bin\Release\net9.0-windows\DWRoot.Win.dll
+C:\0.01.Project\DWRoot\win\DWRoot.Win\bin\Release\net9.0-windows\DWRoot.Win.pdb
+C:\0.01.Project\DWRoot\win\DWRoot.Win\obj\Release\net9.0-windows\DWRoot.Win.dll
+C:\0.01.Project\DWRoot\win\DWRoot.Win\obj\Release\net9.0-windows\refint\DWRoot.Win.dll
+C:\0.01.Project\DWRoot\win\DWRoot.Win\obj\Release\net9.0-windows\DWRoot.Win.pdb
+C:\0.01.Project\DWRoot\win\DWRoot.Win\obj\Release\net9.0-windows\DWRoot.Win.genruntimeconfig.cache
+C:\0.01.Project\DWRoot\win\DWRoot.Win\obj\Release\net9.0-windows\ref\DWRoot.Win.dll

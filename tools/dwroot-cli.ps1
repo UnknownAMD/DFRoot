@@ -12,7 +12,8 @@ param(
     [string]$Serial,
     [string]$Wireless,
     [ValidateSet('sukisu','kernelsu')][string]$Framework = 'sukisu',
-    [string]$DeviceDir = '/data/local/tmp/dwroot'
+    [string]$DeviceDir = '/data/local/tmp/dwroot',
+    [switch]$ProbeOnly
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -64,10 +65,21 @@ $bins = Join-Path $repo 'app/src/main/jniLibs/arm64-v8a'
 $ksud = if ($Framework -eq 'sukisu') { 'libksud_suki.so' } else { 'libksud_ksu.so' }
 $apk = if ($Framework -eq 'sukisu') { 'SukiSU.apk' } else { 'KernelSU.apk' }
 
-$dwrootBin = Join-Path $built 'dwroot'
+$dwrootBin = Join-Path $built 'prebuilt/dwroot'
+if (-not (Test-Path $dwrootBin)) { $dwrootBin = Join-Path $built 'dwroot' }
 if (-not (Test-Path $dwrootBin)) { $dwrootBin = Join-Path $bins 'libdwroot.so' }
-$bootBin = Join-Path $built 'bootstrap'
+$bootBin = Join-Path $built 'prebuilt/bootstrap'
+if (-not (Test-Path $bootBin)) { $bootBin = Join-Path $built 'bootstrap' }
 if (-not (Test-Path $bootBin)) { $bootBin = Join-Path $bins 'libbootstrap.so' }
+
+if ($ProbeOnly) {
+    Adb @('shell',"mkdir -p $DeviceDir") | Out-Null
+    Adb @('push', $dwrootBin, "$DeviceDir/dwroot") | Out-Null
+    Adb @('shell',"chmod 755 $DeviceDir/dwroot") | Out-Null
+    Write-Host '[*] engine probe:'
+    Adb @('shell',"$DeviceDir/dwroot --probe")
+    return
+}
 
 Adb @('push', $dwrootBin, "$DeviceDir/dwroot") | Out-Null
 Adb @('push', $bootBin, "$DeviceDir/bootstrap") | Out-Null
