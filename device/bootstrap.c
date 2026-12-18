@@ -34,6 +34,7 @@ struct config {
     int  soft_reboot;
     int  disable_modules;
     int  allow_shell;
+    int  kpm;             /* load KPM-enabled kernelsu.ko directly, no late-load */
 };
 
 static void defaults(struct config *c) {
@@ -53,6 +54,7 @@ static void defaults(struct config *c) {
     c->soft_reboot = 0;
     c->disable_modules = 0;
     c->allow_shell = 1;
+    c->kpm = 0;
 }
 
 static int read_config(struct config *c) {
@@ -83,6 +85,8 @@ static int read_config(struct config *c) {
             c->disable_modules = !strcmp(val, "1");
         else if (!strcmp(key, "allow_shell"))
             c->allow_shell = !strcmp(val, "1");
+        else if (!strcmp(key, "kpm"))
+            c->kpm = !strcmp(val, "1");
         else if (!strcmp(key, "run_id"))
             snprintf(c->run_id, sizeof(c->run_id), "%s", val);
     }
@@ -190,6 +194,8 @@ static int run_ctx(const char *ctx, char *const argv[])
     if (pid < 0)
         return -1;
     if (pid == 0) {
+        int lf = open("/dev/bootexec.log", O_CREAT | O_WRONLY | O_APPEND, 0666);
+        if (lf >= 0) { dup2(lf, 1); dup2(lf, 2); close(lf); }
         if (ctx) {
             int fd = open("/proc/self/attr/exec", O_WRONLY);
             if (fd >= 0) { write(fd, ctx, strlen(ctx)); close(fd); }
@@ -300,18 +306,38 @@ int main(void)
     char *late_load_argv[16];
     int i = 0;
     late_load_argv[i++] = (char *)ksud_path;
-    late_load_argv[i++] = "late-load";
-    late_load_argv[i++] = "--kmi";
-    late_load_argv[i++] = cfg.kmi;
-    if (cfg.allow_shell)
-        late_load_argv[i++] = "--allow-shell";
-    late_load_argv[i++] = "--package-name";
-    late_load_argv[i++] = cfg.su_manager;
-    late_load_argv[i] = NULL;
+    if (cfg.kpm) {
+        /* KPM path: never load the stock stub kernelsu.ko first. Ins mod the
+         * full KPM-enabled build directly, then run userspace init stages.
+         * Do NOT rmmod/replace a live kernelsu.ko - that crashes the device. */
+        const char *kpm_ko = stage_path("kpm.ko");
+        if (access(kpm_ko, F_OK) != 0) kpm_ko = stage_path("libkpm.so");
+        late_load_argv[i++] = "insmod";
+        late_load_argv[i++] = (char *)kpm_ko;
+        late_load_argv[i++] = "allow_shell=1";
+        late_load_argv[i] = NULL;
+    } else {
+        late_load_argv[i++] = "late-load";
+        late_load_argv[i++] = "--kmi";
+        late_load_argv[i++] = cfg.kmi;
+        if (cfg.allow_shell)
+            late_load_argv[i++] = "--allow-shell";
+        late_load_argv[i++] = "--package-name";
+        late_load_argv[i++] = cfg.su_manager;
+        late_load_argv[i] = NULL;
+    }
 
     if (run_ctx(NULL, late_load_argv) == 0) {
         touch("/dev/dfm6");
-        blog("bootstrap: late-load OK");
+        blog(cfg.kpm ? "bootstrap: KPM module loaded" : "bootstrap: late-load OK");
+        if (cfg.kpm) {
+            char *stage_argv[] = { (char *)ksud_path, NULL, NULL };
+            static const char *const stages[] = { "post-fs-data", "services", "boot-completed" };
+            for (size_t s = 0; s < sizeof(stages)/sizeof(stages[0]); s++) {
+                stage_argv[1] = (char *)stages[s];
+                run_ctx(NULL, stage_argv);
+            }
+        }
         /* post-late-load hook: su is now available; root.sh uses it to
          * install manager APKs and run any other root customization. */
         if (0 && access(stage_path("root.sh"), F_OK) == 0) {

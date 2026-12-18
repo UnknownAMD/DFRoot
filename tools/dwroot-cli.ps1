@@ -13,7 +13,8 @@ param(
     [string]$Wireless,
     [ValidateSet('sukisu','kernelsu')][string]$Framework = 'sukisu',
     [string]$DeviceDir = '/data/local/tmp/dwroot',
-    [switch]$ProbeOnly
+    [switch]$ProbeOnly,
+    [switch]$Kpm
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -91,6 +92,13 @@ Adb @('push', (Join-Path $repo "app/src/main/assets/$apk"), "$DeviceDir/$apk") |
 Adb @('push', (Join-Path $repo 'device/root.sh'), "$DeviceDir/root.sh") | Out-Null
 Adb @('shell',"chmod 755 $DeviceDir/dwroot $DeviceDir/bootstrap $DeviceDir/ksud") | Out-Null
 Adb @('shell',"printf 'su_manager=$manager\nkmi=$kmi\nallow_shell=1\nsoft_reboot=0\ndisable_modules=0\n' > $DeviceDir/dwroot.conf") | Out-Null
+if ($Kpm) {
+    $kpmKo = Join-Path $repo 'device/prebuilt/kpm-android15-6.6.ko'
+    if (-not (Test-Path $kpmKo)) { throw "KPM module not found: $kpmKo" }
+    Write-Host '[*] KPM enabled: loading KPM build of kernelsu.ko directly (no stock late-load)'
+    Adb @('push', $kpmKo, "$DeviceDir/kpm.ko") | Out-Null
+    Adb @('shell',"printf 'kpm=1\n' >> $DeviceDir/dwroot.conf") | Out-Null
+}
 
 Write-Host "[*] running exploit (this can take a few minutes, page-cache writes are probabilistic)..."
 Adb @('shell',"$DeviceDir/dwroot $DeviceDir $manager")

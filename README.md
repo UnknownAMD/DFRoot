@@ -61,7 +61,18 @@ Root is per-boot. Re-run the app after every reboot.
 .\tools\dwroot-cli.ps1 -Framework kernelsu
 ```
 
-Requires `adb` on PATH and prebuilt binaries (`device/dwroot`, `device/bootstrap` or the packaged `jniLibs`).
+Requires `adb` on PATH and prebuilt binaries (`device/prebuilt/*` or `app/src/main/jniLibs/`). Option `-Kpm` selects the experimental KPM direct-first-load path described below.
+
+## Windows GUI
+
+`win/DWRoot.Win` is a minimal WinForms frontend (.NET 9):
+
+```powershell
+dotnet build -c Release win/DWRoot.Win
+# executable: win/DWRoot.Win/bin/Release/net9.0-windows/DWRoot.Win.exe
+```
+
+Features: adb device list, wireless-adb `IP:port` connect, exploit-engine detection via `--probe`, SU framework selector, one-click ROOT, and **auto re-root on reconnect** (keeps the GUI running; re-runs when the device comes back without root).
 
 ## KPM
 
@@ -70,7 +81,7 @@ Requires `adb` on PATH and prebuilt binaries (`device/dwroot`, `device/bootstrap
 - **`youyao666/SukiSU-KPM-Module`** — full KernelPatch loader (`module.c`/`relo.c`) inside `kernelsu.ko`; enables the manager KPM page and `ksud kpm` without flashing the kernel. Needs to be built for your KMI (tested upstream on `android12-5.10`).
 - **`quanwei91/supatch`** — standalone `kpm_host` LKM agent; kallsyms resolved at runtime, loads arbitrary `.kpm` via `/dev/suzhi_loader`. KPM-API-independent, CLI only.
 
-These are opt-in add-ons; they are not bundled yet. See `ARCHITECTURE.md`.
+**Status in DWRoot:** `device/prebuilt/kpm-android15-6.6.ko` is built successfully from SukiSU-KPM-Module, and bootstrap has an opt-in **direct-first-load** path (`kpm=1`, CLI `-Kpm`): on a fresh boot it loads the KPM build with `ksud insmod` instead of loading the stock stub first. It is **not yet working on OPPO PKB110** — insmod currently returns non-zero and is under investigation. Loading KPM by `rmmod kernelsu`/`ksud unload` after stock KSU is already live is dangerous and was rejected as an approach (it soft-rebooted the test device). Don't use `-Kpm` unless you're debugging it yourself.
 
 ## Build
 

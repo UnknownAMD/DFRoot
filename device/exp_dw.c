@@ -810,6 +810,7 @@ static int exploit(void) {
     }
     printf("timeout: ERROR - check logcat & dmesg\n");
 done:
+    dump_root_log("/dev/bootexec.log");
     dump_root_log("/dev/dfblog");
     dump_root_log("/dev/sh_id");
     dump_root_log("/dev/rootsh.log");
