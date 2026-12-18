@@ -13,6 +13,9 @@ public class Form1 : Form
     private readonly Button btnConnect = new() { Text = "Connect wireless", AutoSize = true };
     private readonly Button btnProbe = new() { Text = "Detect exploit", AutoSize = true };
     private readonly Button btnRoot = new() { Text = "Launch ROOT", AutoSize = true, BackColor = Color.MediumSeaGreen, ForeColor = Color.White };
+    private readonly CheckBox chkAutoRoot = new() { Text = "Auto re-root on reconnect", AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
+    private readonly System.Windows.Forms.Timer watchTimer = new() { Interval = 30000 };
+    private volatile bool busy;
 
     public Form1()
     {
@@ -32,6 +35,7 @@ public class Form1 : Form
         top.Controls.Add(cmbFramework);
         top.Controls.Add(btnProbe);
         top.Controls.Add(btnRoot);
+        top.Controls.Add(chkAutoRoot);
 
         var warn = new Label
         {
@@ -51,6 +55,15 @@ public class Form1 : Form
         btnProbe.Click += (_, _) => RunCli(true);
         btnRoot.Click += (_, _) => RunCli(false);
         Shown += (_, _) => RefreshDevices();
+        watchTimer.Tick += (_, _) =>
+        {
+            if (!chkAutoRoot.Checked || busy || string.IsNullOrEmpty(SelectedDevice)) return;
+            var check = RunProcess("adb", $"-s {SelectedDevice} shell /system/bin/su -c id", false);
+            // If it is rooted, do nothing. Offline / fresh boot / not rooted -> rerun.
+            if (!check.Contains("uid=0")) RunCli(false);
+        };
+        chkAutoRoot.CheckedChanged += (_, _) => watchTimer.Enabled = chkAutoRoot.Checked;
+        FormClosed += (_, _) => watchTimer.Dispose();
     }
 
     private string CliPath => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "tools", "dwroot-cli.ps1"));
@@ -75,14 +88,17 @@ public class Form1 : Form
 
     private void RunCli(bool probe)
     {
+        if (busy) return;
         var dev = SelectedDevice;
         if (string.IsNullOrEmpty(dev)) { Log("Select or connect a device first."); return; }
         var fw = cmbFramework.SelectedIndex == 0 ? "sukisu" : "kernelsu";
         var args = $"-ExecutionPolicy Bypass -File \"{CliPath}\" -Serial {dev} -Framework {fw}" + (probe ? " -ProbeOnly" : "");
         Toggle(false);
+        busy = true;
         Task.Run(() =>
         {
-            var r = RunProcess("powershell", args);
+            try { RunProcess("powershell", args); }
+            finally { busy = false; }
             Invoke(() => { Toggle(true); RefreshDevices(); });
         });
     }
