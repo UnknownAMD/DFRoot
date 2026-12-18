@@ -84,4 +84,5 @@ androidComponents {
 }
 
 dependencies {
+    implementation("androidx.core:core:1.15.0")
 }
