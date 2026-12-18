@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <sys/utsname.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -38,6 +39,16 @@ struct config {
 static void defaults(struct config *c) {
     strcpy(c->su_manager, "com.sukisu.nova");
     strcpy(c->kmi, "android15-6.6");
+    /* derive the real KMI from uname: 6.6.118-android15-8-... -> android15-6.6 */
+    struct utsname u;
+    if (uname(&u) == 0) {
+        int maj = 0, min = 0, andr = 0;
+        const char *a = strstr(u.release, "-android");
+        if (a && sscanf(u.release, "%d.%d", &maj, &min) == 2) {
+            andr = atoi(a + 8);
+            if (andr > 0) snprintf(c->kmi, sizeof(c->kmi), "android%d-%d.%d", andr, maj, min);
+        }
+    }
     c->run_id[0] = '\0';
     c->soft_reboot = 0;
     c->disable_modules = 0;
@@ -46,9 +57,9 @@ static void defaults(struct config *c) {
 
 static int read_config(struct config *c) {
     defaults(c);
-    if (!g_stage) return -1;
+    if (!g_stage) return 0;   /* defaults + env only (no conf staged) */
     int fd = open(stage_path("dwroot.conf"), O_RDONLY);
-    if (fd < 0) return -1;
+    if (fd < 0) return 0;     /* conf optional: env-driven mode */
     char buf[2048];
     int n = read(fd, buf, sizeof(buf) - 1);
     close(fd);
@@ -230,24 +241,35 @@ static int disable_modules(void)
 
 int main(void)
 {
-    static const char *const candidates[] = {
-        "/data/local/tmp/dwroot",
-        "/data/user_de/0/dw.root",
-    };
-    for (size_t i = 0; i < sizeof(candidates)/sizeof(candidates[0]); i++) {
-        char p[192];
-        snprintf(p, sizeof(p), "%s/dwroot.conf", candidates[i]);
-        if (access(p, F_OK) == 0) { g_stage = candidates[i]; break; }
+    /* stage dir decided by the umh shell (supports app nativeLibraryDir) */
+    int sfd = open("/dev/dwstage", O_RDONLY);
+    static char stage_buf[192];
+    if (sfd >= 0) {
+        int n = read(sfd, stage_buf, sizeof(stage_buf) - 1);
+        close(sfd);
+        if (n > 0) { stage_buf[n] = '\0'; g_stage = stage_buf; }
+    }
+    if (!g_stage) {
+        static const char *const candidates[] = {
+            "/data/local/tmp/dwroot",
+            "/data/user_de/0/dw.root",
+        };
+        for (size_t i = 0; i < sizeof(candidates)/sizeof(candidates[0]); i++) {
+            char p[192];
+            snprintf(p, sizeof(p), "%s/dwroot.conf", candidates[i]);
+            if (access(p, F_OK) == 0) { g_stage = candidates[i]; break; }
+        }
     }
     touch("/dev/dfm1");
     blog("bootstrap: start");
     struct config cfg;
-    if (read_config(&cfg) != 0) {
-        touch("/dev/dfme0");
-        blog("bootstrap: config read FAILED");
-        return 1;
-    }
-    blog("bootstrap: config ok");
+    read_config(&cfg);
+    /* KO-provided env takes priority over conf (no-conf native lib mode) */
+    const char *fw = getenv("DW_FW");
+    if (fw && *fw) snprintf(cfg.su_manager, sizeof(cfg.su_manager), "%s", fw);
+    const char *run = getenv("DW_RUN");
+    if (run && *run) snprintf(cfg.run_id, sizeof(cfg.run_id), "%s", run);
+    blog(cfg.su_manager);
 
     touch("/dev/dfm2");
     if (adopt_zygote_env())
@@ -268,9 +290,16 @@ int main(void)
     touch("/dev/dfm5");
     blog("bootstrap: late-load starting");
 
+    /* locate ksud: staged file, or APK-packaged native lib variant */
+    const char *ksud_path = stage_path("ksud");
+    if (access(ksud_path, X_OK) != 0) {
+        ksud_path = stage_path(strstr(cfg.su_manager, "sukisu")
+                               ? "libksud_suki.so" : "libksud_ksu.so");
+    }
+
     char *late_load_argv[16];
     int i = 0;
-    late_load_argv[i++] = (char *)stage_path("ksud");
+    late_load_argv[i++] = (char *)ksud_path;
     late_load_argv[i++] = "late-load";
     late_load_argv[i++] = "--kmi";
     late_load_argv[i++] = cfg.kmi;

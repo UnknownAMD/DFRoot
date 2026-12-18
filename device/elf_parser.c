@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+#define _LARGEFILE64_SOURCE
 #include <string.h>
 #include <stdint.h>
 #include <errno.h>
