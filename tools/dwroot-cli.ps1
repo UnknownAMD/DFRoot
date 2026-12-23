@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   DWRoot one-shot temporary root for DirtyWrap-vulnerable Android devices.
   Supports SukiSU Nova (default) or KernelSU, USB or wireless adb.
@@ -11,7 +11,7 @@
 param(
     [string]$Serial,
     [string]$Wireless,
-    [ValidateSet('sukisu','kernelsu')][string]$Framework = 'sukisu',
+    [ValidateSet('sukisu','kernelsu')][string]$Framework = 'kernelsu',
     [string]$DeviceDir = '/data/local/tmp/dwroot',
     [switch]$ProbeOnly,
     [switch]$Kpm
