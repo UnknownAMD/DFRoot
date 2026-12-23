@@ -24,6 +24,22 @@ DWRoot figures out which exploit works on your device, gets `uid=0` for the curr
 **Tested:** OPPO PKB110 (Android 17, `6.6.118-android15-8`, `android15-6.6` KMI, locked BL, SELinux Enforcing):
 DirtyWrap → `insmod dfroot.ko` → `ksud late-load` → `/system/bin/su` → SukiSU Nova installed and working.
 
+### Galaxy S26+ (`SM-S947`, `m2q` / `m2s`)
+
+This fork builds `dfroot-android16-6.12.ko` in addition to the `android15-6.6` module, so the DirtyWrap chain
+also targets Samsung's Android 16 / Linux 6.12 GKI kernels used by the Galaxy S26 series.
+
+Requirements to check on the phone:
+
+- `uname -r` is in the `6.12.*-android16-*` family and **below** `6.12.122` (the DirtyWrap fix).
+- kTLS is available: `tls` appears in `/proc/modules` or `/proc/sys/net/ipv4/tcp_available_ulp`.
+  If the kernel was built with `CONFIG_TLS=n`, DirtyWrap cannot run; the app will report `df`/`none`.
+- 4 KB pages, arm64, SELinux Enforcing (starting state).
+
+If DirtyWrap is unavailable, DWRoot's built-in DirtyFrag engine (DFRoot's original ESP primitive) is still
+selected by `--probe` as a fallback. S26/S26+ device validation of root, manager, modules and SusFS is still
+pending on both Snapdragon and Exynos variants — report results with build number and firmware.
+
 ## Why no bootloader unlock is needed
 
 The page-cache write never touches disk or sets dirty bits. DWRoot patches shellcode into the in-memory copy of `libc++.so`, wins execution as `init` (uid 0, tid 1), loads a tiny LKM that flips SELinux to permissive and runs a bootstrap, which launches `ksud late-load`. `late-load` installs the SU kernel module and userspace for this boot only. Everything is restored on reboot (or by dropping page caches).
@@ -35,7 +51,7 @@ The page-cache write never touches disk or sets dirty bits. DWRoot patches shell
 
 Manager APKs and standalone `ksud` binaries are bundled:
 `assets/SukiSU.apk`, `assets/KernelSU.apk`, `jniLibs/.../libksud_suki.so`, `libksud_ksu.so`.
-Prebuilt `kernelsu.ko` for the matching KMI (`android12-5.10` … `android17-6.18`; this build ships `android15-6.6`, others can be added by `device/build.sh <kmi...>`) is selected by `ksud late-load --kmi`.
+Prebuilt `kernelsu.ko` for the matching KMI (`android12-5.10` … `android17-6.18`; this build ships `android15-6.6` and `android16-6.12`, others can be added by `device/build.sh <kmi...>`) is selected by `ksud late-load --kmi`.
 
 ## Android app usage
 
