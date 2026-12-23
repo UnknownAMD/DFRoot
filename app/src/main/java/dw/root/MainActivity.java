@@ -73,7 +73,7 @@ public class MainActivity extends Activity implements IReporter {
         spinnerFramework.setAdapter(new SuManagerAdapter(this, entries));
 
         SharedPreferences prefs = mDeCtx.getSharedPreferences(ExploitRunner.PREFS_NAME, Context.MODE_PRIVATE);
-        String saved = prefs.getString(ExploitRunner.PREF_SU_FRAMEWORK, ExploitRunner.FRAMEWORK_SUKISU);
+        String saved = prefs.getString(ExploitRunner.PREF_SU_FRAMEWORK, ExploitRunner.FRAMEWORK_KDO);
         for (int i = 0; i < entries.size(); i++)
             if (entries.get(i).packageName.equals(saved)) { spinnerFramework.setSelection(i); break; }
 

@@ -40,14 +40,18 @@ If DirtyWrap is unavailable, DWRoot's built-in DirtyFrag engine (DFRoot's origin
 selected by `--probe` as a fallback. S26/S26+ device validation of root, manager, modules and SusFS is still
 pending on both Snapdragon and Exynos variants — report results with build number and firmware.
 
+On Samsung, pick **KernelSU (Samsung)** in the dropdown (it is the default in this fork). Samsung firmware
+enforces KDP/DEFEX credential handling, so the stock/SukiSU LKMs may report success without giving working
+root. The bundled manager is diabl0w's `samsung-v2.2` with its matching `ksud` and `android16-6.12` LKM.
+
 ## Why no bootloader unlock is needed
 
 The page-cache write never touches disk or sets dirty bits. DWRoot patches shellcode into the in-memory copy of `libc++.so`, wins execution as `init` (uid 0, tid 1), loads a tiny LKM that flips SELinux to permissive and runs a bootstrap, which launches `ksud late-load`. `late-load` installs the SU kernel module and userspace for this boot only. Everything is restored on reboot (or by dropping page caches).
 
 ## SU frameworks
 
-- **SukiSU Nova v3.0.0** (default) — full feature set (modules, App Profile, Zygisk, KPM CLI surface, SUSFS command surface, resetprop, boot-patch, etc.).
-- **KernelSU v3.3.x** (optional).
+- **KernelSU (Samsung) `samsung-v2.2`** (default on this fork) — diabl0w's Samsung-patched KernelSU with KDP/RKP/DEFEX support; required on most One UI / S26 devices. Bundles `ksud` and the `android16-6.12` LKM.
+- **SukiSU Nova v3.0.0** (optional) — full feature set (modules, App Profile, Zygisk, KPM CLI surface, SUSFS command surface, resetprop, boot-patch, etc.).
 
 Manager APKs and standalone `ksud` binaries are bundled:
 `assets/SukiSU.apk`, `assets/KernelSU.apk`, `jniLibs/.../libksud_suki.so`, `libksud_ksu.so`.
